@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalendar Hari Lahir Guru & Staf</title>
+    
+    <!-- Tailwind CSS (via CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Ikon Lucide (via CDN) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Utiliti untuk menyembunyikan elemen */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body class="bg-slate-50 pb-12 min-h-screen">
+
+    <!-- Loading State -->
+    <div id="loading-screen" class="min-h-screen flex flex-col items-center justify-center text-blue-600">
+        <i data-lucide="loader-circle" class="h-12 w-12 animate-spin mb-4"></i>
+        <h2 class="text-xl font-semibold">Sedang memuat turun data...</h2>
+    </div>
+
+    <!-- Error State -->
+    <div id="error-screen" class="hidden min-h-screen flex flex-col items-center justify-center text-red-600 px-4 text-center">
+        <i data-lucide="alert-circle" class="h-16 w-16 mb-4"></i>
+        <h2 class="text-2xl font-bold mb-2">Ralat Sambungan</h2>
+        <p id="error-message" class="text-gray-700"></p>
+        <p class="text-sm mt-4 text-gray-500">Sila pastikan URL Google Apps Script adalah betul dan mempunyai akses awam.</p>
+    </div>
+
+    <!-- Main Application -->
+    <div id="app-content" class="hidden">
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white shadow-lg">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-center md:text-left md:flex md:items-center md:justify-between">
+                <div>
+                    <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight flex items-center justify-center md:justify-start gap-3">
+                        <i data-lucide="party-popper" class="h-8 w-8 text-yellow-300"></i>
+                        Kalendar Hari Lahir
+                    </h1>
+                    <p class="mt-2 text-blue-100 text-lg">Sambut hari istimewa warga pendidik dan staf sekolah kita.</p>
+                </div>
+                <div class="mt-6 md:mt-0">
+                    <div class="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full border border-white/30">
+                        <i data-lucide="calendar-days" class="h-5 w-5 text-yellow-300"></i>
+                        <span id="current-date" class="font-medium"></span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-8">
+            
+            <!-- Bahagian Hari Lahir Terdekat -->
+            <section id="upcoming-section">
+                <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    <i data-lucide="gift" class="h-6 w-6 text-pink-500"></i>
+                    Hari Lahir Terdekat
+                </h2>
+                <div id="upcoming-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Kad akan dijana di sini -->
+                </div>
+            </section>
+
+            <div class="flex flex-col lg:flex-row gap-8">
+                
+                <!-- Sidebar (Penapis) -->
+                <aside class="lg:w-1/4 space-y-6">
+                    <!-- Carian -->
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Cari Nama / Kategori</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i data-lucide="search" class="h-5 w-5 text-gray-400"></i>
+                            </div>
+                            <input
+                                id="search-input"
+                                type="text"
+                                placeholder="Contoh: Siti, Staf..."
+                                class="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-xl leading-5 bg-gray-50 placeholder-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-all"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Kategori Tab -->
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Kategori</label>
+                        <div class="flex bg-gray-100 p-1 rounded-xl" id="tab-container">
+                            <button data-tab="Semua" class="tab-btn flex-1 py-1.5 text-sm font-medium rounded-lg transition-all bg-white text-blue-700 shadow-sm">Semua</button>
+                            <button data-tab="Guru" class="tab-btn flex-1 py-1.5 text-sm font-medium rounded-lg transition-all text-gray-500 hover:text-gray-700">Guru</button>
+                            <button data-tab="Staf" class="tab-btn flex-1 py-1.5 text-sm font-medium rounded-lg transition-all text-gray-500 hover:text-gray-700">Staf</button>
+                        </div>
+                    </div>
+
+                    <!-- Pemilihan Bulan (Desktop) -->
+                    <div id="month-desktop-container" class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 hidden lg:block">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Pilih Bulan</label>
+                        <div class="grid grid-cols-2 gap-2" id="month-grid">
+                            <!-- Butang bulan akan dijana di sini -->
+                        </div>
+                    </div>
+                    
+                    <!-- Pemilihan Bulan (Mobile) -->
+                    <div id="month-mobile-container" class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 lg:hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Pilih Bulan</label>
+                        <select id="month-select" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-200 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-xl bg-gray-50">
+                            <!-- Pilihan bulan akan dijana di sini -->
+                        </select>
+                    </div>
+                </aside>
+
+                <!-- Senarai Utama -->
+                <div class="lg:w-3/4">
+                    <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden min-h-[500px]">
+                        
+                        <div class="border-b border-gray-100 bg-gray-50/50 px-6 py-4 flex items-center justify-between">
+                            <h3 id="list-title" class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                                <i data-lucide="cake" class="h-6 w-6 text-blue-600"></i>
+                                Hari Lahir
+                            </h3>
+                            <span id="list-count" class="bg-blue-100 text-blue-800 text-xs font-semibold px-3 py-1 rounded-full">
+                                0 orang
+                            </span>
+                        </div>
+
+                        <div class="p-6" id="list-container">
+                            <!-- Senarai Staf akan dimasukkan di sini -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- SCRIPT UTAMA APLIKASI -->
+    <script>
+        // --- KONFIGURASI APLIKASI ---
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxItk9UWVICigo-kEErx4sHUNDQnplnoL3TatO_njyekdYBmdErlMoVm9M-6Xo3xl7C/exec';
+        
+        const SENARAI_BULAN = [
+            'Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 
+            'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'
+        ];
+
+        // State Aplikasi
+        let state = {
+            data: [],
+            selectedMonth: new Date().getMonth(),
+            searchQuery: '',
+            activeTab: 'Semua'
+        };
+
+        // --- FUNGSI BANTUAN DATA ---
+        function formatDataUntukKalendar(dataMentah) {
+            return dataMentah.map(item => {
+                const noIC = String(item['No. IC'] || '');
+                const cleanIC = noIC.replace(/[^0-9]/g, ''); 
+                let dob = '2000-01-01'; 
+                
+                if (cleanIC.length >= 6) {
+                    const yy = parseInt(cleanIC.substring(0, 2), 10);
+                    const mm = cleanIC.substring(2, 4);
+                    const dd = cleanIC.substring(4, 6);
+                    
+                    const tahunSemasaYY = new Date().getFullYear() % 100;
+                    const tahun = yy > tahunSemasaYY ? 1900 + yy : 2000 + yy;
+                    
+                    dob = `${tahun}-${mm}-${dd}`;
+                }
+
+                let avatarIcon = '👤';
+                if (item['Kategori']?.toLowerCase() === 'guru') avatarIcon = '👨‍🏫';
+                if (item['Kategori']?.toLowerCase() === 'staf') avatarIcon = '👨‍💻';
+
+                return {
+                    id: item['Bil'],
+                    name: item['Nama Guru'],
+                    role: item['Kategori'], 
+                    type: item['Kategori'],
+                    dob: dob,
+                    avatar: avatarIcon
+                };
+            });
+        }
+
+        function getNextBirthday(dobString) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0); 
+            
+            const dob = new Date(dobString);
+            let nextBday = new Date(today.getFullYear(), dob.getMonth(), dob.getDate());
+            
+            if (nextBday < today && nextBday.getTime() !== today.getTime()) {
+                nextBday.setFullYear(today.getFullYear() + 1);
+            }
+            return nextBday;
+        }
+
+        function calculateAge(dobString, nextBday) {
+            const dob = new Date(dobString);
+            return nextBday.getFullYear() - dob.getFullYear();
+        }
+
+        // --- DOM RENDERER ---
+        function renderApp() {
+            renderUpcoming();
+            renderList();
+            renderFilters();
+            
+            // Inisialisasi semula ikon Lucide setiap kali DOM dikemas kini
+            lucide.createIcons();
+        }
+
+        function renderFilters() {
+            // Sembunyi bahagian bulan jika ada carian
+            const monthDesktop = document.getElementById('month-desktop-container');
+            const monthMobile = document.getElementById('month-mobile-container');
+            const upcomingSection = document.getElementById('upcoming-section');
+
+            if (state.searchQuery.trim() !== '') {
+                monthDesktop.classList.add('hidden');
+                monthMobile.classList.add('hidden');
+                upcomingSection.classList.add('hidden');
+            } else {
+                monthDesktop.classList.remove('hidden');
+                monthMobile.classList.remove('hidden');
+                if(getUpcomingBirthdays().length > 0) upcomingSection.classList.remove('hidden');
+            }
+
+            // Kemas kini gaya butang tab
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.dataset.tab === state.activeTab) {
+                    btn.className = "tab-btn flex-1 py-1.5 text-sm font-medium rounded-lg transition-all bg-white text-blue-700 shadow-sm";
+                } else {
+                    btn.className = "tab-btn flex-1 py-1.5 text-sm font-medium rounded-lg transition-all text-gray-500 hover:text-gray-700";
+                }
+            });
+
+            // Render butang grid bulan
+            const monthGrid = document.getElementById('month-grid');
+            monthGrid.innerHTML = SENARAI_BULAN.map((bulan, index) => `
+                <button onclick="setMonth(${index})" class="text-left px-3 py-2 text-sm rounded-lg transition-all ${
+                    state.selectedMonth === index
+                    ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-200'
+                    : 'text-gray-600 hover:bg-gray-50 border border-transparent'
+                }">
+                    ${bulan}
+                </button>
+            `).join('');
+
+            // Render select bulan mobile
+            const monthSelect = document.getElementById('month-select');
+            monthSelect.innerHTML = SENARAI_BULAN.map((bulan, index) => `
+                <option value="${index}" ${state.selectedMonth === index ? 'selected' : ''}>${bulan}</option>
+            `).join('');
+        }
+
+        function getUpcomingBirthdays() {
+            if (!state.data.length) return [];
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            return [...state.data]
+                .map(person => {
+                    const nextBday = getNextBirthday(person.dob);
+                    const daysToBday = Math.ceil((nextBday - today) / (1000 * 60 * 60 * 24));
+                    const age = calculateAge(person.dob, nextBday);
+                    return { ...person, nextBday, daysToBday, turningAge: age };
+                })
+                .sort((a, b) => a.daysToBday - b.daysToBday)
+                .slice(0, 4);
+        }
+
+        function renderUpcoming() {
+            const container = document.getElementById('upcoming-container');
+            const upcoming = getUpcomingBirthdays();
+
+            if (upcoming.length === 0) {
+                document.getElementById('upcoming-section').classList.add('hidden');
+                return;
+            }
+
+            container.innerHTML = upcoming.map(person => {
+                const isToday = person.daysToBday === 0;
+                const cardStyle = isToday 
+                    ? 'bg-gradient-to-br from-pink-50 to-rose-100 border-pink-200' 
+                    : 'bg-white border-gray-100';
+                const textStyle = isToday ? 'text-pink-600' : 'text-indigo-600';
+                const ageText = isToday 
+                    ? `Menjangkau umur ${person.turningAge} tahun!` 
+                    : `${person.nextBday.getDate()} ${SENARAI_BULAN[person.nextBday.getMonth()]} (${person.daysToBday} hari lagi)`;
+
+                let badgeHTML = '';
+                if (isToday) {
+                    badgeHTML = `<div class="absolute top-0 right-0 bg-pink-500 text-white text-xs font-bold px-3 py-1 rounded-bl-lg">HARI INI! 🎉</div>`;
+                }
+
+                return `
+                    <div class="relative overflow-hidden rounded-2xl p-5 shadow-sm border transition-all hover:shadow-md ${cardStyle}">
+                        ${badgeHTML}
+                        <div class="flex items-center gap-4">
+                            <div class="text-4xl bg-white p-2 rounded-full shadow-sm border border-gray-50 h-16 w-16 flex items-center justify-center">
+                                ${person.avatar}
+                            </div>
+                            <div>
+                                <p class="font-bold text-gray-900 line-clamp-1">${person.name}</p>
+                                <p class="text-sm text-gray-500 line-clamp-1">${person.role}</p>
+                                <p class="text-sm font-semibold mt-1 ${textStyle}">${ageText}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderList() {
+            const container = document.getElementById('list-container');
+            const titleEl = document.getElementById('list-title');
+            const countEl = document.getElementById('list-count');
+
+            // Set Tajuk
+            titleEl.innerHTML = `<i data-lucide="cake" class="h-6 w-6 text-blue-600"></i> ` + 
+                (state.searchQuery ? 'Hasil Carian' : `Hari Lahir Bulan ${SENARAI_BULAN[state.selectedMonth]}`);
+
+            // Tapis Data
+            const filteredStaff = state.data.filter(person => {
+                const dob = new Date(person.dob);
+                const matchesMonth = dob.getMonth() === state.selectedMonth;
+                const matchesSearch = person.name.toLowerCase().includes(state.searchQuery.toLowerCase()) || 
+                                      person.role.toLowerCase().includes(state.searchQuery.toLowerCase());
+                const matchesTab = state.activeTab === 'Semua' ? true : person.type === state.activeTab;
+
+                if (state.searchQuery.trim() !== '') return matchesSearch && matchesTab;
+                return matchesMonth && matchesSearch && matchesTab;
+            }).sort((a, b) => new Date(a.dob).getDate() - new Date(b.dob).getDate());
+
+            countEl.innerText = `${filteredStaff.length} orang`;
+
+            if (filteredStaff.length > 0) {
+                container.innerHTML = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${filteredStaff.map(person => {
+                            const dobDate = new Date(person.dob);
+                            const day = dobDate.getDate();
+                            const monthStr = SENARAI_BULAN[dobDate.getMonth()].substring(0,3).toUpperCase();
+                            
+                            return `
+                                <div class="group flex items-center p-4 border border-gray-100 rounded-2xl hover:border-blue-200 hover:shadow-md transition-all bg-white cursor-default">
+                                    <div class="flex-shrink-0 mr-4 text-center">
+                                        <div class="bg-blue-50 text-blue-700 rounded-xl p-2 w-16 h-16 flex flex-col justify-center items-center border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                                            <span class="text-xl font-black leading-none">${day}</span>
+                                            <span class="text-xs font-semibold mt-1 uppercase tracking-wider">${monthStr}</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-base font-bold text-gray-900 truncate">${person.name}</p>
+                                        <div class="flex items-center gap-3 mt-1 text-sm text-gray-500">
+                                            <div class="flex items-center gap-1">
+                                                <i data-lucide="briefcase" class="h-3.5 w-3.5"></i>
+                                                <span class="truncate">${person.role}</span>
+                                            </div>
+                                        </div>
+                                        <div class="mt-2 inline-flex items-center rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
+                                            ${person.type}
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            } else {
+                const emptyMsg = state.searchQuery 
+                    ? `Tiada rekod yang sepadan dengan carian "${state.searchQuery}".`
+                    : `Tiada sambutan hari lahir untuk kategori yang dipilih pada bulan ${SENARAI_BULAN[state.selectedMonth]}.`;
+                
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-16 text-center">
+                        <div class="bg-gray-100 p-4 rounded-full mb-4">
+                            <i data-lucide="calendar-days" class="h-10 w-10 text-gray-400"></i>
+                        </div>
+                        <h4 class="text-lg font-medium text-gray-900">Tiada Rekod Ditemui</h4>
+                        <p class="mt-1 text-gray-500 max-w-sm">${emptyMsg}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // --- PENGENDALI ACARA (EVENT LISTENERS) ---
+        function setMonth(index) {
+            state.selectedMonth = index;
+            renderApp();
+        }
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            renderApp();
+        });
+
+        document.getElementById('month-select').addEventListener('change', (e) => {
+            state.selectedMonth = parseInt(e.target.value);
+            renderApp();
+        });
+
+        document.getElementById('tab-container').addEventListener('click', (e) => {
+            if (e.target.tagName === 'BUTTON') {
+                state.activeTab = e.target.dataset.tab;
+                renderApp();
+            }
+        });
+
+        // --- INITIALISASI & FETCH API ---
+        async function initApp() {
+            // Set tarikh semasa di header
+            const dateOpts = { day: 'numeric', month: 'long', year: 'numeric' };
+            document.getElementById('current-date').innerText = new Date().toLocaleDateString('ms-MY', dateOpts);
+            
+            lucide.createIcons(); // Load icons untuk loading screen
+
+            try {
+                const response = await fetch(SCRIPT_URL);
+                if (!response.ok) throw new Error('Gagal mengambil data dari server');
+                
+                const rawData = await response.json();
+                state.data = formatDataUntukKalendar(rawData);
+                
+                // Tukar pandangan UI
+                document.getElementById('loading-screen').classList.add('hidden');
+                document.getElementById('app-content').classList.remove('hidden');
+                
+                renderApp();
+                
+            } catch (err) {
+                document.getElementById('loading-screen').classList.add('hidden');
+                const errorScreen = document.getElementById('error-screen');
+                errorScreen.classList.remove('hidden');
+                document.getElementById('error-message').innerText = err.message;
+                lucide.createIcons(); // Update icons for error screen
+            }
+        }
+
+        // Mulakan aplikasi setelah DOM bersedia
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
